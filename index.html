@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0a0a0a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="KodaFuji" />
+  <meta name="format-detection" content="telephone=no" />
+  <title>KodaFuji — Giả Lập Màu Film Fujifilm & Kodak cho iPhone</title>
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="./icons/icon-192.svg" />
+  <link rel="icon" type="image/svg+xml" href="./icons/icon-192.svg" />
+  <link rel="stylesheet" href="./styles/main.css" />
+</head>
+<body>
+  <!-- Desktop-only iPhone screen sync preview bar (auto-hidden on mobile/iPhone) -->
+  <div id="desktopBar" class="desktop-sim-bar" aria-label="Xem thử kích thước màn hình iPhone">
+    <div class="sim-brand">
+      <span class="sim-dot"></span>
+      <span>KodaFuji iOS Preview</span>
+    </div>
+    <div class="sim-devices" role="group" aria-label="Chọn dòng iPhone">
+      <button class="sim-btn" data-device="se">iPhone SE</button>
+      <button class="sim-btn" data-device="14">iPhone 14</button>
+      <button class="sim-btn active" data-device="15pro">iPhone 15/16 Pro</button>
+      <button class="sim-btn" data-device="16promax">16 Pro Max</button>
+      <button class="sim-btn" data-device="full">Tràn màn hình</button>
+    </div>
+  </div>
+
+  <!-- App Shell (adapts seamlessly to real iPhone safe areas & desktop simulator frame) -->
+  <div id="phoneStage" class="phone-stage device-15pro">
+    <div class="device-island" aria-hidden="true"></div>
+    <div id="appShell" class="app-shell">
+      <!-- TOP BAR -->
+      <header class="top-bar">
+        <div class="top-left">
+          <button id="btnAspect" class="chip-btn" title="Đổi tỷ lệ khung hình">3:4</button>
+          <button id="btnFrame" class="chip-btn" title="Khung viền phim">FULL</button>
+          <button id="btnDate" class="chip-btn active" title="Ngày tháng máy film">'26</button>
+        </div>
+        <div class="top-right">
+          <button id="btnGrid" class="icon-pill" title="Bật/tắt lưới bố cục" aria-label="Lưới bố cục">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+              <rect x="3" y="3" width="18" height="18" rx="2"/>
+              <line x1="9" y1="3" x2="9" y2="21"/>
+              <line x1="15" y1="3" x2="15" y2="21"/>
+              <line x1="3" y1="9" x2="21" y2="9"/>
+              <line x1="3" y1="15" x2="21" y2="15"/>
+            </svg>
+          </button>
+          <button id="btnInstallGuide" class="icon-pill" title="Cài lên màn hình chính iPhone" aria-label="Cài đặt iOS">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+              <path d="M12 3v12m0 0l-4-4m4 4l4-4"/>
+              <path d="M4 15v4a2 2 0 002 2h12a2 2 0 002-2v-4"/>
+            </svg>
+          </button>
+        </div>
+      </header>
+
+      <!-- VIEWFINDER -->
+      <main class="viewfinder-area">
+        <div id="viewfinderBox" class="viewfinder-box ratio-3-4">
+          <video id="cameraVideo" playsinline autoplay muted></video>
+          <canvas id="glCanvas"></canvas>
+
+          <!-- Rule of Thirds Grid -->
+          <div id="gridOverlay" class="grid-overlay hidden">
+            <span></span><span></span><span></span><span></span>
+          </div>
+
+          <!-- Live 90s Date Stamp Preview -->
+          <div id="dateStampPreview" class="date-stamp-preview">'26 12 29</div>
+
+          <!-- Active Film HUD -->
+          <div class="film-hud-top">
+            <span id="hudFilmBadge" class="hud-badge">FUJI · CLASSIC CHROME</span>
+            <span id="hudModeBadge" class="hud-mode">DEMO</span>
+          </div>
+
+          <!-- Original Before/After Indicator -->
+          <div id="originalBadge" class="original-badge hidden">ẢNH GỐC (ORIGINAL)</div>
+
+          <!-- Focus Reticle -->
+          <div id="focusReticle" class="focus-reticle hidden"></div>
+
+          <!-- Shutter Flash -->
+          <div id="shutterFlash" class="shutter-flash"></div>
+
+          <!-- Source / Zoom Quick Controls -->
+          <div class="vf-bottom-bar">
+            <div class="zoom-pills" id="zoomPills">
+              <button class="zoom-btn active" data-zoom="1">1×</button>
+              <button class="zoom-btn" data-zoom="1.5">1.5×</button>
+              <button class="zoom-btn" data-zoom="2">2×</button>
+            </div>
+            <div class="source-pills">
+              <button id="btnToggleCamera" class="mini-pill" title="Bật/tắt Camera thật">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M23 19a2 2 0 01-2 2H3a2 2 0 01-2-2V8a2 2 0 012-2h4l2-3h6l2 3h4a2 2 0 012 2z"/>
+                  <circle cx="12" cy="13" r="4"/>
+                </svg>
+                <span id="lblCameraToggle">Bật Camera</span>
+              </button>
+              <button id="btnDemoCycle" class="mini-pill" title="Đổi cảnh mẫu thử màu">Cảnh mẫu</button>
+            </div>
+          </div>
+        </div>
+      </main>
+
+      <!-- FILM STOCK SELECTOR -->
+      <section class="film-dock" aria-label="Chọn cuộn phim">
+        <div class="brand-tabs">
+          <div class="tab-group" role="tablist">
+            <button class="tab-btn active" data-brand="all">Tất cả</button>
+            <button class="tab-btn" data-brand="fuji">Fuji</button>
+            <button class="tab-btn" data-brand="kodak">Kodak</button>
+            <button class="tab-btn" data-brand="hollywood">Hollywood</button>
+            <button class="tab-btn" data-brand="recipes">Recipes</button>
+          </div>
+          <span id="filmDescHint" class="film-desc-hint">Nhấn giữ ảnh để so sánh gốc</span>
+        </div>
+
+        <div id="filmStrip" class="film-strip" role="listbox" aria-label="Danh sách cuộn phim"></div>
+      </section>
+
+      <!-- BOTTOM CAMERA DECK -->
+      <footer class="camera-deck">
+        <div class="deck-tools">
+          <button id="btnOpenLens" class="tool-pill lens-pill">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+              <circle cx="12" cy="12" r="9"/>
+              <circle cx="12" cy="12" r="4"/>
+              <line x1="12" y1="3" x2="12" y2="5"/>
+            </svg>
+            <span id="lblActiveLens">STD 35</span>
+          </button>
+
+          <button id="btnOpenLab" class="tool-pill">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+              <line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/>
+              <line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/>
+              <line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/>
+              <line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/>
+            </svg>
+            <span>Bloom / Lab</span>
+          </button>
+
+          <label class="tool-pill" for="fileImportInput">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+              <rect x="3" y="3" width="18" height="18" rx="2"/>
+              <circle cx="8.5" cy="8.5" r="1.5"/>
+              <polyline points="21 15 16 10 5 21"/>
+            </svg>
+            <span>Nhập ảnh</span>
+          </label>
+          <input id="fileImportInput" type="file" accept="image/*" hidden />
+
+          <button id="btnExitImport" class="tool-pill accent hidden">
+            <span>Về Camera</span>
+          </button>
+        </div>
+
+        <div class="shutter-row">
+          <!-- Film Roll Gallery Thumbnail -->
+          <button id="btnGallery" class="gallery-thumb" title="Xem cuộn phim đã chụp" aria-label="Thư viện ảnh">
+            <img id="lastThumbImg" alt="" class="hidden" />
+            <span id="rollCountBadge" class="roll-count">0</span>
+          </button>
+
+          <!-- Mechanical Film Shutter Button -->
+          <button id="btnShutter" class="shutter-btn" aria-label="Chụp ảnh">
+            <span class="shutter-inner"></span>
+          </button>
+
+          <!-- Flip Camera / Quick Save -->
+          <button id="btnFlipCamera" class="side-action-btn" title="Đổi camera trước/sau" aria-label="Đổi camera">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+              <path d="M20 10c0-4.4-3.6-8-8-8-2.7 0-5.1 1.4-6.5 3.5"/>
+              <polyline points="2 4 5.5 5.5 7 2"/>
+              <path d="M4 14c0 4.4 3.6 8 8 8 2.7 0 5.1-1.4 6.5-3.5"/>
+              <polyline points="22 20 18.5 18.5 17 22"/>
+            </svg>
+          </button>
+        </div>
+      </footer>
+
+      <!-- LAB ADJUSTMENTS SHEET -->
+      <div id="labSheet" class="ios-sheet hidden" aria-hidden="true">
+        <div class="sheet-backdrop" data-close="labSheet"></div>
+        <div class="sheet-panel">
+          <div class="sheet-handle"></div>
+          <div class="sheet-header">
+            <div>
+              <h2 class="sheet-title">Film Lab Tuning</h2>
+              <p id="labFilmSubtitle" class="sheet-sub">Classic Chrome · ISO 400</p>
+            </div>
+            <div class="sheet-actions">
+              <button id="btnResetLab" class="text-btn">Đặt lại</button>
+              <button id="btnSaveRecipe" class="pill-primary">Lưu Recipe</button>
+              <button class="close-circle" data-close="labSheet" aria-label="Đóng">✕</button>
+            </div>
+          </div>
+
+          <div class="halation-style-row">
+            <span class="row-caption">Tông Halation</span>
+            <div class="style-pills" id="halationStylePills">
+              <button class="style-pill active" data-halstyle="red">35mm Red</button>
+              <button class="style-pill" data-halstyle="crimson">800T Crimson</button>
+              <button class="style-pill" data-halstyle="amber">Amber</button>
+              <button class="style-pill" data-halstyle="cyan">Sci-Fi Cyan</button>
+            </div>
+          </div>
+
+          <div class="sliders-grid">
+            <div class="slider-item">
+              <div class="slider-label"><span>Halation</span><span id="valHalation">Auto</span></div>
+              <input id="slHalation" type="range" min="0" max="1.2" step="0.02" value="0.15" />
+            </div>
+            <div class="slider-item">
+              <div class="slider-label"><span>Độ tỏa Halation</span><span id="valHalRadius">1.0×</span></div>
+              <input id="slHalRadius" type="range" min="0.5" max="2.2" step="0.05" value="1.0" />
+            </div>
+            <div class="slider-item">
+              <div class="slider-label"><span>Pro-Mist Bloom</span><span id="valBloom">Auto</span></div>
+              <input id="slBloom" type="range" min="0" max="1.0" step="0.02" value="0.12" />
+            </div>
+            <div class="slider-item">
+              <div class="slider-label"><span>Light Leak 35mm</span><span id="valLightLeak">0%</span></div>
+              <input id="slLightLeak" type="range" min="0" max="0.85" step="0.02" value="0" />
+            </div>
+            <div class="slider-item">
+              <div class="slider-label"><span>Phơi sáng (EV)</span><span id="valEv">0.0</span></div>
+              <input id="slEv" type="range" min="-1.5" max="1.5" step="0.05" value="0" />
+            </div>
+            <div class="slider-item">
+              <div class="slider-label"><span>Độ ấm (WB)</span><span id="valWarmth">0</span></div>
+              <input id="slWarmth" type="range" min="-0.35" max="0.35" step="0.01" value="0" />
+            </div>
+            <div class="slider-item">
+              <div class="slider-label"><span>Sắc độ (Tint)</span><span id="valTint">0</span></div>
+              <input id="slTint" type="range" min="-0.25" max="0.25" step="0.01" value="0" />
+            </div>
+            <div class="slider-item">
+              <div class="slider-label"><span>Tương phản</span><span id="valContrast">0</span></div>
+              <input id="slContrast" type="range" min="-0.35" max="0.35" step="0.01" value="0" />
+            </div>
+            <div class="slider-item">
+              <div class="slider-label"><span>Hạt film (Grain)</span><span id="valGrain">100%</span></div>
+              <input id="slGrain" type="range" min="0" max="2.2" step="0.05" value="1" />
+            </div>
+            <div class="slider-item">
+              <div class="slider-label"><span>Bóng mờ (Fade)</span><span id="valFade">0</span></div>
+              <input id="slFade" type="range" min="0" max="0.12" step="0.005" value="0" />
+            </div>
+            <div class="slider-item">
+              <div class="slider-label"><span>Tối góc (Vignette)</span><span id="valVignette">Auto</span></div>
+              <input id="slVignette" type="range" min="0" max="0.6" step="0.02" value="0.2" />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- LENS SELECTOR SHEET -->
+      <div id="lensSheet" class="ios-sheet hidden" aria-hidden="true">
+        <div class="sheet-backdrop" data-close="lensSheet"></div>
+        <div class="sheet-panel">
+          <div class="sheet-handle"></div>
+          <div class="sheet-header">
+            <div>
+              <h2 class="sheet-title">Ống Kính (Lens Optics)</h2>
+              <p id="lensSubtitle" class="sheet-sub">Chọn đặc tính quang học của các hãng lens</p>
+            </div>
+            <button class="close-circle" data-close="lensSheet" aria-label="Đóng">✕</button>
+          </div>
+          <div id="lensGrid" class="lens-grid"></div>
+        </div>
+      </div>
+
+      <!-- FILM ROLL GALLERY MODAL -->
+      <div id="galleryModal" class="ios-modal hidden" aria-hidden="true">
+        <div class="modal-header">
+          <h2>Cuộn Phim Đã Chụp</h2>
+          <button class="close-circle" data-close="galleryModal" aria-label="Đóng">✕</button>
+        </div>
+        <div id="galleryGrid" class="gallery-grid"></div>
+        <div id="galleryEmpty" class="gallery-empty">
+          <p>Chưa có bức ảnh nào trong cuộn phim.</p>
+          <span>Hãy bấm nút chụp để lưu giữ khoảnh khắc màu film!</span>
+        </div>
+      </div>
+
+      <!-- PHOTO PREVIEW LIGHTBOX -->
+      <div id="photoLightbox" class="ios-modal hidden" aria-hidden="true">
+        <div class="modal-header">
+          <span id="lightboxMeta" class="lightbox-meta">KODAK PORTRA 400</span>
+          <button class="close-circle" data-close="photoLightbox" aria-label="Đóng">✕</button>
+        </div>
+        <div class="lightbox-body">
+          <img id="lightboxImg" alt="Ảnh đã chụp" />
+        </div>
+        <div class="lightbox-footer">
+          <button id="btnSharePhoto" class="pill-primary full">Lưu vào Ảnh / Chia sẻ</button>
+          <button id="btnDeletePhoto" class="pill-danger">Xóa</button>
+        </div>
+      </div>
+
+      <!-- iOS PWA INSTALL GUIDE MODAL -->
+      <div id="installModal" class="ios-sheet hidden" aria-hidden="true">
+        <div class="sheet-backdrop" data-close="installModal"></div>
+        <div class="sheet-panel">
+          <div class="sheet-handle"></div>
+          <div class="sheet-header">
+            <h2 class="sheet-title">Cài KodaFuji lên iPhone</h2>
+            <button class="close-circle" data-close="installModal" aria-label="Đóng">✕</button>
+          </div>
+          <div class="guide-steps">
+            <div class="guide-step">
+              <span class="step-num">1</span>
+              <p>Mở đường dẫn ứng dụng bằng trình duyệt <strong>Safari</strong> trên iPhone (dùng HTTPS để bật Camera trực tiếp).</p>
+            </div>
+            <div class="guide-step">
+              <span class="step-num">2</span>
+              <p>Chạm vào biểu tượng <strong>Chia sẻ (Share)</strong> ở thanh dưới cùng của Safari.</p>
+            </div>
+            <div class="guide-step">
+              <span class="step-num">3</span>
+              <p>Chọn <strong>Thêm vào MH chính (Add to Home Screen)</strong>. App sẽ chạy tràn viền chuẩn iOS, đồng bộ tự động Dynamic Island & Safe Area.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TOAST NOTIFICATION -->
+      <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+    </div>
+    <div class="device-home-indicator" aria-hidden="true"></div>
+  </div>
+
+  <script type="module" src="./src/app.js"></script>
+</body>
+</html>
